@@ -5,12 +5,102 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ChefUp</title>
     <link rel="stylesheet" href="styles.css">
+    <style>
+        .post {
+            background-color: #fff;
+            padding: 0;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .post-header {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .post-header img {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            margin-right: 15px;
+            object-fit: cover;
+        }
+        .post-user-info h3 {
+            margin: 0;
+            font-size: 16px;
+            color: #0073b1;
+            cursor: pointer;
+        }
+        .post-user-info h3:hover {
+            text-decoration: underline;
+        }
+        .post-user-info p {
+            margin: 5px 0 0 0;
+            font-size: 12px;
+            color: #666;
+        }
+        .post-media {
+            width: 100%;
+            max-height: 500px;
+            object-fit: contain;
+            background-color: #000;
+        }
+        .post-caption {
+            padding: 15px;
+            line-height: 1.5;
+        }
+        .post-actions {
+            padding: 10px 15px;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 20px;
+        }
+        .post-actions button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .post-actions button:hover {
+            color: #0073b1;
+        }
+        .create-post-btn {
+            background-color: #0073b1;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+        .create-post-btn:hover {
+            background-color: #005582;
+        }
+        .no-posts {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+    </style>
 </head>
 <body>
     <header>
         <div class="navbar">
             <div class="logo">ChefUp</div>
-            <input type="text" placeholder="Search">
+            <form onsubmit="performSearch(event)" style="margin: 0;">
+                <input type="text" id="searchInput" placeholder="Search for users...">
+            </form>
             <div class="nav-links">
                 <a href="index.html">Home</a>
                 <a href="#">My Network</a>
@@ -18,6 +108,7 @@
                 <a href="#">Messaging</a>
                 <a href="#">Notifications</a>
                 <a href="me.html">Me</a>
+                <a href="Login.html">Login</a>
             </div>
         </div>
     </header>
@@ -26,9 +117,9 @@
         <!-- Left Sidebar -->
         <aside class="sidebar left-sidebar">
             <div class="profile-card">
-                <img src="profile-pic.png" alt="Profile Picture">
-                <h2>Tyler Lontok</h2>
-                <p>Founder of ChefUp</p>
+                <img src="profile-pic.png" alt="Profile Picture" id="sidebarProfilePic">
+                <h2 id="sidebarName">Loading...</h2>
+                <p id="sidebarTitle">Loading...</p>
                 <div class="links">
                     <a href="me.html" class="profile-button">My Profile</a>
                 </div>
@@ -37,11 +128,13 @@
 
         <!-- Main Feed -->
         <main class="feed">
-            <!-- Sample Post -->
-            <div class="post">
-                <p>Hi, and welcome to ChefUp. My name is Tyler Lontok, the founder of ChefUp, and I'm excited to help culinary artists share their skills with the world.</p>
+            <button class="create-post-btn" onclick="window.location.href='create-post.html'">
+                ➕ Create a Post
+            </button>
+
+            <div id="postsContainer" class="loading">
+                <p>Loading posts...</p>
             </div>
-            <!-- Additional posts can go here -->
         </main>
 
         <!-- Right Sidebar -->
@@ -52,8 +145,136 @@
                 <p>Experience: 5+ years</p>
                 <button>Apply Now</button>
             </div>
-            <!-- Additional job postings or widgets can go here -->
         </aside>
     </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+        import { getFirestore, collection, query, orderBy, getDocs, doc, getDoc, limit } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyChjOZGPhci8kE3oxmxOdAL3X9IHzWETt4",
+            authDomain: "chefuplogin.firebaseapp.com",
+            projectId: "chefuplogin",
+            storageBucket: "chefuplogin.firebasestorage.app",
+            messagingSenderId: "645778666015",
+            appId: "1:645778666015:web:c707f1b2e1b2832b3d9b2a"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentUser = null;
+
+        // Check auth state and load user info
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                loadUserSidebar(user.uid);
+            } else {
+                // Show default sidebar if not logged in
+                document.getElementById('sidebarName').textContent = 'Welcome';
+                document.getElementById('sidebarTitle').textContent = 'Please log in';
+            }
+            
+            // Load posts regardless of auth state
+            loadPosts();
+        });
+
+        // Load user info for sidebar
+        async function loadUserSidebar(userId) {
+            try {
+                const docRef = doc(db, "users", userId);
+                const docSnap = await getDoc(docRef);
+                
+                if (docSnap.exists()) {
+                    const userData = docSnap.data();
+                    document.getElementById('sidebarName').textContent = userData.name || userData.username || 'User';
+                    document.getElementById('sidebarTitle').textContent = userData.location || 'ChefUp Member';
+                    if (userData.profilePicUrl) {
+                        document.getElementById('sidebarProfilePic').src = userData.profilePicUrl;
+                    }
+                }
+            } catch (error) {
+                console.error("Error loading user sidebar:", error);
+            }
+        }
+
+        // Load all posts
+        async function loadPosts() {
+            const postsContainer = document.getElementById('postsContainer');
+            
+            try {
+                const postsRef = collection(db, "posts");
+                const q = query(postsRef, orderBy("createdAt", "desc"), limit(50));
+                const querySnapshot = await getDocs(q);
+
+                if (querySnapshot.empty) {
+                    postsContainer.innerHTML = '<div class="no-posts"><p>No posts yet. Be the first to share!</p></div>';
+                    return;
+                }
+
+                postsContainer.innerHTML = '';
+                
+                querySnapshot.forEach((doc) => {
+                    const post = doc.data();
+                    const postElement = createPostElement(post, doc.id);
+                    postsContainer.appendChild(postElement);
+                });
+
+            } catch (error) {
+                console.error("Error loading posts:", error);
+                postsContainer.innerHTML = '<div class="no-posts"><p>Error loading posts: ' + error.message + '</p></div>';
+            }
+        }
+
+        // Create post element
+        function createPostElement(post, postId) {
+            const postDiv = document.createElement('div');
+            postDiv.className = 'post';
+
+            const timestamp = post.createdAt ? new Date(post.createdAt.seconds * 1000).toLocaleString() : 'Just now';
+
+            postDiv.innerHTML = `
+                <div class="post-header">
+                    <img src="${post.userProfilePic || 'profile-pic.png'}" alt="${post.userName}">
+                    <div class="post-user-info">
+                        <h3 onclick="viewProfile('${post.userId}')">${post.userName}</h3>
+                        <p>${timestamp}</p>
+                    </div>
+                </div>
+                ${post.mediaType === 'video' ? 
+                    `<video class="post-media" controls><source src="${post.mediaURL}" type="video/mp4"></video>` : 
+                    `<img class="post-media" src="${post.mediaURL}" alt="Post media">`
+                }
+                <div class="post-caption">${post.caption}</div>
+                <div class="post-actions">
+                    <button>👍 Like (${post.likes || 0})</button>
+                    <button>💬 Comment</button>
+                    <button>🔗 Share</button>
+                </div>
+            `;
+
+            return postDiv;
+        }
+
+        window.viewProfile = function(userId) {
+            if (currentUser && userId === currentUser.uid) {
+                window.location.href = 'me.html';
+            } else {
+                window.location.href = `profile.html?id=${userId}`;
+            }
+        }
+
+        window.performSearch = function(event) {
+            event.preventDefault();
+            const searchTerm = document.getElementById('searchInput').value;
+            if (searchTerm.trim()) {
+                window.location.href = `search.html?q=${encodeURIComponent(searchTerm)}`;
+            }
+        }
+    </script>
 </body>
 </html>
