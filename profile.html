@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile - ChefUp</title>
+    <link rel="stylesheet" href="mestyles.css">
+</head>
+<body>
+    <header>
+        <div class="navbar">
+            <div class="logo">ChefUp</div>
+            <form onsubmit="performSearch(event)" style="flex: 1; max-width: 400px; margin: 0 20px;">
+                <input type="text" id="searchInput" placeholder="Search">
+            </form>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+                <a href="#">My Network</a>
+                <a href="jobs.html">Jobs</a>
+                <a href="#">Messaging</a>
+                <a href="#">Notifications</a>
+                <a href="me.html">Me</a>
+            </div>
+        </div>
+    </header>
+    
+    <main class="feed">
+        <div class="profile-container">
+            <!-- Profile Header -->
+            <div class="profile-header">
+                <img src="profile-pic.png" alt="Profile Picture" class="profile-pic" id="profilePic">
+                <div class="profile-info">
+                    <h1 id="profileName">Loading...</h1>
+                    <p id="profileLocation">Loading...</p>
+                </div>
+            </div>
+            
+            <!-- Profile Sections -->
+            <div class="profile-sections">
+                <!-- About Section -->
+                <section class="about">
+                    <h2>About</h2>
+                    <p id="aboutText">Loading...</p>
+                </section>
+
+                <!-- Experience Section -->
+                <section class="experience">
+                    <h2>Experience</h2>
+                    <div class="experience-item">
+                        <h3 id="expTitle">Loading...</h3>
+                        <p id="expCompany"></p>
+                        <span id="expDates"></span>
+                        <p id="expDescription"></p>
+                    </div>
+                </section>
+
+                <!-- Education Section -->
+                <section class="education">
+                    <h2>Education</h2>
+                    <div class="education-item">
+                        <h3 id="eduSchool">Loading...</h3>
+                        <span id="eduDetails"></span>
+                    </div>
+                </section>
+
+                <!-- Skills Section -->
+                <section class="skills">
+                    <h2>Skills</h2>
+                    <ul id="skillsList">
+                        <li>Loading...</li>
+                    </ul>
+                </section>
+
+                <!-- User Posts Section -->
+                <section class="user-posts" style="margin-top: 30px;">
+                    <h2>Posts</h2>
+                    <div id="userPostsContainer" style="margin-top: 15px;">
+                        <p>Loading posts...</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+        import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyChjOZGPhci8kE3oxmxOdAL3X9IHzWETt4",
+            authDomain: "chefuplogin.firebaseapp.com",
+            projectId: "chefuplogin",
+            storageBucket: "chefuplogin.firebasestorage.app",
+            messagingSenderId: "645778666015",
+            appId: "1:645778666015:web:c707f1b2e1b2832b3d9b2a"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Get user ID from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const userId = urlParams.get('id');
+
+        if (userId) {
+            loadUserProfile(userId);
+        } else {
+            alert('No user specified');
+            window.location.href = 'index.html';
+        }
+
+        async function loadUserProfile(userId) {
+            try {
+                const docRef = doc(db, "users", userId);
+                const docSnap = await getDoc(docRef);
+
+                if (docSnap.exists()) {
+                    const userData = docSnap.data();
+                    displayProfile(userData);
+                } else {
+                    alert('User not found');
+                    window.location.href = 'index.html';
+                }
+            } catch (error) {
+                console.error("Error loading profile:", error);
+                alert("Error loading profile: " + error.message);
+            }
+        }
+
+        function displayProfile(data) {
+            document.getElementById('profileName').textContent = data.name || data.username || "User";
+            document.getElementById('profileLocation').textContent = data.location || "Location not set";
+            document.getElementById('aboutText').textContent = data.about || "No bio available";
+            
+            // Experience
+            if (data.experience) {
+                document.getElementById('expTitle').textContent = data.experience.title || "No experience listed";
+                document.getElementById('expCompany').textContent = data.experience.company || "";
+                document.getElementById('expDates').textContent = data.experience.dates || "";
+                document.getElementById('expDescription').textContent = data.experience.description || "";
+            }
+            
+            // Education
+            if (data.education) {
+                document.getElementById('eduSchool').textContent = data.education.school || "No education listed";
+                document.getElementById('eduDetails').textContent = data.education.details || "";
+            }
+            
+            // Skills
+            const skillsList = document.getElementById('skillsList');
+            skillsList.innerHTML = '';
+            if (data.skills && data.skills.length > 0) {
+                data.skills.forEach(skill => {
+                    const li = document.createElement('li');
+                    li.textContent = skill;
+                    li.onclick = function() { toggleSkill(this); };
+                    skillsList.appendChild(li);
+                });
+            } else {
+                skillsList.innerHTML = '<li>No skills listed</li>';
+            }
+
+            // Profile Picture
+            if (data.profilePicUrl) {
+                document.getElementById('profilePic').src = data.profilePicUrl;
+            }
+        }
+
+        window.toggleSkill = function(skill) {
+            skill.classList.toggle('active');
+        }
+
+        window.performSearch = function(event) {
+            event.preventDefault();
+            const searchTerm = document.getElementById('searchInput').value;
+            if (searchTerm.trim()) {
+                window.location.href = `search.html?q=${encodeURIComponent(searchTerm)}`;
+            }
+        }
+    </script>
+</body>
+</html>

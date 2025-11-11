@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Results - ChefUp</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .search-results {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        .user-card {
+            background: white;
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .user-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        .user-card img {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        .user-info h3 {
+            margin: 0 0 5px 0;
+            color: #0073b1;
+        }
+        .user-info p {
+            margin: 5px 0;
+            color: #666;
+        }
+        .no-results {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="navbar">
+            <div class="logo">ChefUp</div>
+            <form onsubmit="performSearch(event)" style="flex: 1; max-width: 400px; margin: 0 20px;">
+                <input type="text" id="searchInput" placeholder="Search for users..." style="width: 100%;">
+            </form>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+                <a href="#">My Network</a>
+                <a href="jobs.html">Jobs</a>
+                <a href="#">Messaging</a>
+                <a href="#">Notifications</a>
+                <a href="me.html">Me</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="search-results">
+        <h1>Search Results</h1>
+        <div id="resultsContainer" class="loading">
+            <p>Searching...</p>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+        import { getFirestore, collection, query, where, getDocs, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyChjOZGPhci8kE3oxmxOdAL3X9IHzWETt4",
+            authDomain: "chefuplogin.firebaseapp.com",
+            projectId: "chefuplogin",
+            storageBucket: "chefuplogin.firebasestorage.app",
+            messagingSenderId: "645778666015",
+            appId: "1:645778666015:web:c707f1b2e1b2832b3d9b2a"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Get search query from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const searchQuery = urlParams.get('q');
+
+        if (searchQuery) {
+            document.getElementById('searchInput').value = searchQuery;
+            searchUsers(searchQuery);
+        } else {
+            document.getElementById('resultsContainer').innerHTML = '<p class="no-results">Please enter a search term</p>';
+        }
+
+        async function searchUsers(searchTerm) {
+            const resultsContainer = document.getElementById('resultsContainer');
+            
+            if (!searchTerm || searchTerm.trim() === '') {
+                resultsContainer.innerHTML = '<p class="no-results">Please enter a search term</p>';
+                return;
+            }
+
+            try {
+                // Convert search term to lowercase for case-insensitive search
+                const searchLower = searchTerm.toLowerCase().trim();
+                
+                // Query users - we'll search by name starting with the search term
+                const usersRef = collection(db, "users");
+                
+                // Get all users and filter client-side for simple search
+                // For production, you'd want to use a proper search service like Algolia or Meilisearch
+                const q = query(usersRef, limit(50));
+                const querySnapshot = await getDocs(q);
+                
+                const results = [];
+                querySnapshot.forEach((doc) => {
+                    const userData = doc.data();
+                    const userName = (userData.name || userData.username || '').toLowerCase();
+                    const userEmail = (userData.email || '').toLowerCase();
+                    const userLocation = (userData.location || '').toLowerCase();
+                    
+                    // Check if search term matches name, email, or location
+                    if (userName.includes(searchLower) || 
+                        userEmail.includes(searchLower) || 
+                        userLocation.includes(searchLower)) {
+                        results.push({
+                            id: doc.id,
+                            ...userData
+                        });
+                    }
+                });
+
+                displayResults(results);
+            } catch (error) {
+                console.error("Error searching users:", error);
+                resultsContainer.innerHTML = `<p class="no-results">Error: ${error.message}</p>`;
+            }
+        }
+
+        function displayResults(users) {
+            const resultsContainer = document.getElementById('resultsContainer');
+            
+            if (users.length === 0) {
+                resultsContainer.innerHTML = '<p class="no-results">No users found</p>';
+                return;
+            }
+
+            resultsContainer.innerHTML = users.map(user => `
+                <div class="user-card" onclick="viewProfile('${user.id}')">
+                    <img src="${user.profilePicUrl || 'profile-pic.png'}" alt="${user.name || user.username}">
+                    <div class="user-info">
+                        <h3>${user.name || user.username || 'Anonymous'}</h3>
+                        <p>${user.location || 'Location not specified'}</p>
+                        <p style="font-size: 14px; color: #888;">${user.about ? user.about.substring(0, 100) + '...' : 'No bio available'}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.viewProfile = function(userId) {
+            window.location.href = `profile.html?id=${userId}`;
+        }
+
+        window.performSearch = function(event) {
+            event.preventDefault();
+            const searchTerm = document.getElementById('searchInput').value;
+            if (searchTerm.trim()) {
+                window.location.href = `search.html?q=${encodeURIComponent(searchTerm)}`;
+            }
+        }
+    </script>
+</body>
+</html>
