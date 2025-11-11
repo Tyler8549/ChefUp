@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChefUp Login</title>
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- Firebase Authentication and Firestore Setup -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+  apiKey: "AIzaSyChjOZGPhci8kE3oxmxOdAL3X9IHzWETt4",
+  authDomain: "chefuplogin.firebaseapp.com",
+  projectId: "chefuplogin",
+  storageBucket: "chefuplogin.firebasestorage.app",
+  messagingSenderId: "645778666015",
+  appId: "1:645778666015:web:c707f1b2e1b2832b3d9b2a"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Sign Up Function with Firestore integration
+    window.signUp = async function() {
+      const email = document.getElementById('signupEmail').value;
+      const password = document.getElementById('signupPassword').value;
+
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
+
+        // Store user in Firestore
+        await setDoc(doc(db, "users", user.uid), {
+          email: user.email,
+          username: user.email.split("@")[0], // part before @
+          createdAt: new Date()
+        });
+
+        alert('Account created successfully!');
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+
+    // Login Function
+    window.login = async function() {
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        alert('Logged in successfully!');
+        window.location.href = 'Login.html'; // Redirect to homepage after login
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+
+    // Logout Function
+    window.logout = async function() {
+      await signOut(auth);
+      alert('Logged out successfully!');
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="navbar">
+      <div class="logo">ChefUp</div>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="jobs.html">Jobs</a>
+        <a href="me.html">Me</a>
+      </div>
+    </div>
+  </header>
+
+  <div style="background:white; padding:20px; max-width:400px; margin:50px auto; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1);">
+    <h2>Create Account</h2>
+    <input type="email" id="signupEmail" placeholder="Email" style="width:100%; margin-bottom:10px;">
+    <input type="password" id="signupPassword" placeholder="Password" style="width:100%; margin-bottom:10px;">
+    <button onclick="signUp()">Sign Up</button>
+
+    <h2 style="margin-top:20px;">Login</h2>
+    <input type="email" id="loginEmail" placeholder="Email" style="width:100%; margin-bottom:10px;">
+    <input type="password" id="loginPassword" placeholder="Password" style="width:100%; margin-bottom:10px;">
+    <button onclick="login()">Login</button>
+    <button onclick="logout()" style="margin-left:10px;">Logout</button>
+  </div>
+</body>
+</html>
